@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Turn-Based Soccer 3v3</title>
+  <style>
+    canvas { background: #1e1e1e; display: block; margin: auto; }
+    body { background: #111; color: white; text-align: center; font-family: sans-serif; }
+  </style>
+</head>
+<body>
+  <h1>Turn-Based Soccer 3v3</h1>
+  <p>Click to set direction & power when it's your turn!</p>
+  <canvas id="gameCanvas" width="800" height="400"></canvas>
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const playerTeam = [
+      {x:100, y:100}, {x:100, y:200}, {x:100, y:300}
+    ];
+    const botTeam = [
+      {x:700, y:100}, {x:700, y:200}, {x:700, y:300}
+    ];
+    let ball = {x:400, y:200, vx:0, vy:0};
+
+    let turn = "player"; // player or bot
+    let waitingKick = true;
+    let selectedPlayer = null;
+    let score = {player:0, bot:0};
+
+    function drawField() {
+      ctx.fillStyle = "#1e1e1e";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+
+      // Midline
+      ctx.strokeStyle = "#fff";
+      ctx.beginPath();
+      ctx.moveTo(canvas.width/2,0);
+      ctx.lineTo(canvas.width/2,canvas.height);
+      ctx.stroke();
+
+      // Goals
+      ctx.fillStyle = "blue";
+      ctx.fillRect(0,150,10,100);
+      ctx.fillStyle = "red";
+      ctx.fillRect(canvas.width-10,150,10,100);
+    }
+
+    function drawTeams() {
+      ctx.fillStyle = "blue";
+      playerTeam.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 15, 0, Math.PI*2);
+        ctx.fill();
+      });
+
+      ctx.fillStyle = "red";
+      botTeam.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 15, 0, Math.PI*2);
+        ctx.fill();
+      });
+    }
+
+    function drawBall() {
+      ctx.fillStyle = "white";
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, 10, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    function nearestPlayer(team) {
+      let minDist = Infinity, chosen = null;
+      team.forEach(p => {
+        let dx = p.x - ball.x, dy = p.y - ball.y;
+        let dist = Math.sqrt(dx*dx + dy*dy);
+        if(dist < minDist) { minDist = dist; chosen = p; }
+      });
+      return chosen;
+    }
+
+    function updateBall() {
+      ball.x += ball.vx;
+      ball.y += ball.vy;
+      ball.vx *= 0.95;
+      ball.vy *= 0.95;
+
+      if(Math.abs(ball.vx) < 0.1) ball.vx = 0;
+      if(Math.abs(ball.vy) < 0.1) ball.vy = 0;
+
+      if(ball.x < 10 && ball.y > 150 && ball.y < 250) {
+        score.player++;
+        reset();
+      }
+      if(ball.x > canvas.width-10 && ball.y > 150 && ball.y < 250) {
+        score.bot++;
+        reset();
+      }
+    }
+
+    function reset() {
+      ball = {x:400, y:200, vx:0, vy:0};
+      turn = "player";
+      waitingKick = true;
+    }
+
+    canvas.addEventListener("click", e => {
+      if(turn === "player" && waitingKick) {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+
+        selectedPlayer = nearestPlayer(playerTeam);
+        let dx = mx - selectedPlayer.x;
+        let dy = my - selectedPlayer.y;
+        let dist = Math.sqrt(dx*dx + dy*dy);
+
+        ball.vx = (dx/dist) * Math.min(dist/5, 10);
+        ball.vy = (dy/dist) * Math.min(dist/5, 10);
+
+        waitingKick = false;
+        setTimeout(() => { turn = "bot"; waitingKick = true; botMove(); }, 1000);
+      }
+    });
+
+    function botMove() {
+      if(turn === "bot" && waitingKick) {
+        selectedPlayer = nearestPlayer(botTeam);
+        let dx = (playerTeam[1].x - selectedPlayer.x);
+        let dy = (playerTeam[1].y - selectedPlayer.y);
+        let dist = Math.sqrt(dx*dx + dy*dy);
+
+        ball.vx = (dx/dist) * 8;
+        ball.vy = (dy/dist) * 8;
+
+        waitingKick = false;
+        setTimeout(() => { turn = "player"; waitingKick = true; }, 1000);
+      }
+    }
+
+    function gameLoop() {
+      drawField();
+      drawTeams();
+      drawBall();
+      updateBall();
+      ctx.fillStyle = "white";
+      ctx.fillText("Score: Player " + score.player + " - " + score.bot + " Bot", 320, 20);
+      requestAnimationFrame(gameLoop);
+    }
+
+    gameLoop();
+  </script>
+</body>
+</html>
